@@ -13,7 +13,7 @@ import csv
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -61,6 +61,26 @@ def resolve_live(live, rows):
             p["direction_hit"] = (p["pred"] > p["last_close"]) == (p["actual"] > p["last_close"])
         p["in_band"] = p["low"] <= p["actual"] <= p["high"]
     return dates
+
+
+PKT = timezone(timedelta(hours=5))
+# Earliest time today's close counts as final (PSX closes 3:30pm Mon-Thu, 4:30pm Fri).
+CLOSE_FINAL = {0: (15, 35), 1: (15, 35), 2: (15, 35), 3: (15, 35), 4: (16, 35)}
+
+
+def drop_unfinished_session(rows, source, now=None):
+    """Drop today's row while the market is still open.
+
+    A run during trading hours (e.g. a late GitHub schedule) would otherwise
+    score yesterday's forecast and make a new one from an intraday price.
+    """
+    now = now or datetime.now(PKT)
+    if rows and rows[-1]["date"] == now.strftime("%Y-%m-%d"):
+        hour, minute = CLOSE_FINAL.get(now.weekday(), (0, 0))
+        if (now.hour, now.minute) < (hour, minute):
+            print(f"note: {rows[-1]['date']} still trading; ignoring its price until the close")
+            return rows[:-1], source
+    return rows, source
 
 
 def process(ticker, rows, index_rows, source):
@@ -143,7 +163,7 @@ def main():
                 rows, source = load_csv(args.csv), "CSV"
                 index_rows = load_csv(args.index_csv) if args.index_csv else None
             else:
-                rows, source = fetch_history(ticker["symbol"])
+                rows, source = drop_unfinished_session(*fetch_history(ticker["symbol"]))
                 idx = ticker.get("index")
                 if idx and idx not in index_cache:
                     try:
