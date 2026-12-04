@@ -31,13 +31,24 @@ jobs:
         run: python stocks/predictor/run.py
 
       - name: Commit updated data
+        # Save whichever stocks succeeded even if another one failed to fetch.
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stocks/data
-          if git diff --cached --quiet; then
-            echo "No changes"
-          else
+          # If main moved while we ran (another run, a merge), redo the run on
+          # top of the latest main and try again rather than failing.
+          for attempt in 1 2 3; do
+            git add stocks/data
+            if git diff --cached --quiet; then
+              echo "No changes"
+              exit 0
+            fi
             git commit -m "Update stock predictions $(date -u +%F)"
-            git push
-          fi
+            git push && exit 0
+            echo "Push rejected (attempt $attempt); refreshing from main and re-running"
+            git fetch origin main
+            git reset --hard origin/main
+            python stocks/predictor/run.py || true
+          done
+          exit 1
