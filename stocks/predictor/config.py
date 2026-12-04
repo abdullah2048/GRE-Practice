@@ -8,6 +8,12 @@ TICKERS = [
         # Market index used as an extra input variable.
         "index": "KSE100",
     },
+    {
+        "symbol": "UBL",
+        "name": "United Bank Limited",
+        "exchange": "PSX",
+        "index": "KSE100",
+    },
 ]
 
 # Days of history needed before the model starts making predictions.
