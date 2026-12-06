@@ -669,7 +669,7 @@ function instructions(){
   var full=S.mode==="full";
   var h='<div class="win"><div class="topbar"><div><div class="ttl">GRE General Test &middot; Practice Test '+S.n+'</div><div class="sub">Instructions</div></div><div class="tools"><button id="exit">Leave test</button></div></div><div class="center"><div class="card">';
   h+='<h2>'+(full?'Full-length test':'Section practice')+'</h2>';
-  if(S.D.practice)h+='<p>This is an untimed practice set. Answer a question, press <b>Submit</b>, and the correct answer and explanation appear right away.</p><ul>';else h+='<p>You will answer the sections below in order. Quantitative sections and the essay have a time limit, shown at the top right. Verbal sections have no time limit. Once a section ends you cannot return to it.</p><ul>';
+  if(S.D.practice)h+='<p>This is an untimed practice set. Answer a question, press <b>Submit</b>, and the correct answer and explanation appear right away.</p><ul>';else h+='<p>You will answer the sections below in order. Quantitative sections and the essay have a time limit, shown at the top right. Verbal sections have no time limit, and after you press Submit on a question its correct answer and explanation appear right away. Once a section ends you cannot return to it.</p><ul>';
   S.plan.forEach(function(p){
     if(p==="break")return h+='<li>10 minute optional break</li>',0;
     var s=secInfo(p);h+='<li><b>'+esc(s.name)+'</b> &middot; '+(s.questions.length?s.questions.length+' questions':'')+((S.D.practice||s.type==="verbal")?(S.D.practice?'':' &middot; no time limit'):' &middot; '+s.minutes+' min')+'</li>'});
@@ -754,7 +754,7 @@ function isAnswered(q,a){
 function qView(){
   var sec=curSec(),q=sec.questions[S.qi],si=S.plan[S.step],isQ=sec.type==="quant";
   var marked=!!S.marks[si][S.qi];
-  var prac=!!S.D.practice,unt=prac||sec.type==="verbal";S.sub=S.sub||{};S.sub[si]=S.sub[si]||{};var subm=prac&&!!S.sub[si][S.qi];
+  var prac=!!S.D.practice||sec.type==="verbal",unt=prac;S.sub=S.sub||{};S.sub[si]=S.sub[si]||{};var subm=prac&&!!S.sub[si][S.qi];
   var two=hasPassage(q);
   var struckQ=(S.struck&&S.struck[si]&&S.struck[si][S.qi])||[];
   var h='<div class="win"><div class="topbar"><div><div class="ttl">'+esc(sec.name)+'</div><div class="sub">Practice Test '+S.n+' &middot; Question '+(S.qi+1)+' of '+sec.questions.length+'</div></div>'+
