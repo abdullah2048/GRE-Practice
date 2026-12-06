@@ -669,10 +669,10 @@ function instructions(){
   var full=S.mode==="full";
   var h='<div class="win"><div class="topbar"><div><div class="ttl">GRE General Test &middot; Practice Test '+S.n+'</div><div class="sub">Instructions</div></div><div class="tools"><button id="exit">Leave test</button></div></div><div class="center"><div class="card">';
   h+='<h2>'+(full?'Full-length test':'Section practice')+'</h2>';
-  if(S.D.practice)h+='<p>This is an untimed practice set. Answer a question, press <b>Submit</b>, and the correct answer and explanation appear right away.</p><ul>';else h+='<p>You will answer the sections below in order. Each section has its own time limit, shown at the top right. Once a section ends you cannot return to it.</p><ul>';
+  if(S.D.practice)h+='<p>This is an untimed practice set. Answer a question, press <b>Submit</b>, and the correct answer and explanation appear right away.</p><ul>';else h+='<p>You will answer the sections below in order. Quantitative sections and the essay have a time limit, shown at the top right. Verbal sections have no time limit. Once a section ends you cannot return to it.</p><ul>';
   S.plan.forEach(function(p){
     if(p==="break")return h+='<li>10 minute optional break</li>',0;
-    var s=secInfo(p);h+='<li><b>'+esc(s.name)+'</b> &middot; '+(s.questions.length?s.questions.length+' questions':'')+(S.D.practice?'':' &middot; '+s.minutes+' min')+'</li>'});
+    var s=secInfo(p);h+='<li><b>'+esc(s.name)+'</b> &middot; '+(s.questions.length?s.questions.length+' questions':'')+((S.D.practice||s.type==="verbal")?(S.D.practice?'':' &middot; no time limit'):' &middot; '+s.minutes+' min')+'</li>'});
   if(S.D.practice)h+='</ul>';else h+='</ul><h3>During a section</h3><ul><li><b>Mark</b> a question to find it again in <b>Review</b>.</li><li><b>Review</b> lists every question with its status. Unanswered questions are scored as wrong, so answer every one.</li><li>Quantitative sections have an on-screen <b>Calculator</b>.</li><li><b>Hide Time</b> hides the clock. It reappears automatically in the last 5 minutes.</li></ul>';
   h+='<p style="margin-top:22px"><button class="btn primary" id="go">Begin</button></p></div></div></div>';
   app.innerHTML=h;
@@ -686,7 +686,7 @@ function nextStep(){
   if(p==="break")return breakScreen();
   var s=secInfo(p);
   S.hideTime=false;
-  S.deadline=Date.now()+(S.D.practice?31536000000:s.minutes*60000);
+  S.deadline=Date.now()+((S.D.practice||s.type==="verbal")?31536000000:s.minutes*60000);
   S.ans[p]=S.ans[p]||{};S.marks[p]=S.marks[p]||{};S.struck=S.struck||{};S.struck[p]=S.struck[p]||{};
   persistSession();
   startTimer(endSection);
@@ -754,11 +754,11 @@ function isAnswered(q,a){
 function qView(){
   var sec=curSec(),q=sec.questions[S.qi],si=S.plan[S.step],isQ=sec.type==="quant";
   var marked=!!S.marks[si][S.qi];
-  var prac=!!S.D.practice;S.sub=S.sub||{};S.sub[si]=S.sub[si]||{};var subm=prac&&!!S.sub[si][S.qi];
+  var prac=!!S.D.practice,unt=prac||sec.type==="verbal";S.sub=S.sub||{};S.sub[si]=S.sub[si]||{};var subm=prac&&!!S.sub[si][S.qi];
   var two=hasPassage(q);
   var struckQ=(S.struck&&S.struck[si]&&S.struck[si][S.qi])||[];
   var h='<div class="win"><div class="topbar"><div><div class="ttl">'+esc(sec.name)+'</div><div class="sub">Practice Test '+S.n+' &middot; Question '+(S.qi+1)+' of '+sec.questions.length+'</div></div>'+
-  '<div class="tools">'+(isQ?'<button id="calcb">Calculator</button>':'')+(prac?'':'<button id="mark" class="'+(marked?'on':'')+'">'+(marked?'Marked':'Mark')+'</button><button id="rev">Review</button>')+'<button id="exitsec">'+(prac?'Finish':'Exit Section')+'</button>'+(prac?'':'<button id="hide">Hide Time</button><div class="clock tnum" id="clock"></div>')+'</div></div>'+
+  '<div class="tools">'+(isQ?'<button id="calcb">Calculator</button>':'')+(prac?'':'<button id="mark" class="'+(marked?'on':'')+'">'+(marked?'Marked':'Mark')+'</button><button id="rev">Review</button>')+'<button id="exitsec">'+(prac?'Finish':'Exit Section')+'</button>'+(unt?'':'<button id="hide">Hide Time</button><div class="clock tnum" id="clock"></div>')+'</div></div>'+
   '<div class="body'+(two?' two':'')+'" id="qbody">'+questionHTML(q,curAns()[S.qi],S.id,subm,two,struckQ)+'</div>'+
   '<div class="footbar"><div class="grp"><button class="btn" id="back"'+(S.qi===0?' disabled':'')+'>Back</button></div><div class="grp"><button class="btn primary" id="next">'+(prac?(!subm?'Submit':(S.qi===sec.questions.length-1?'Finish section':'Next')):(S.qi===sec.questions.length-1?'Review':'Next'))+'</button></div></div></div>';
   app.innerHTML=h;
@@ -768,7 +768,8 @@ function qView(){
   else document.getElementById("qbody").querySelectorAll("img[data-zoom]").forEach(function(im){im.onclick=function(){var z=document.createElement("div");z.className="zoom";z.innerHTML='<img src="'+im.src+'" alt="Enlarged">';z.onclick=function(){z.remove()};document.body.appendChild(z)}});
   if(!prac){document.getElementById("mark").onclick=function(){S.marks[si][S.qi]=!S.marks[si][S.qi];persistSession();qView()};
   document.getElementById("rev").onclick=reviewList;
-  document.getElementById("hide").onclick=function(){S.hideTime=!S.hideTime;tick()};}
+  }
+  var hb=document.getElementById("hide");if(hb)hb.onclick=function(){S.hideTime=!S.hideTime;tick()};
   document.getElementById("exitsec").onclick=prac?endSection:confirmExit;
   document.getElementById("back").onclick=function(){S.qi--;qView()};
   nb.onclick=function(){
@@ -784,11 +785,11 @@ function reviewList(){
     var ok=isAnswered(q,a[i]);if(!ok)un++;
     return '<button data-i="'+i+'" class="'+(ok?'ans':'un')+'"><span>Question '+(i+1)+'</span><span class="st">'+(ok?'Answered':'Not answered')+(S.marks[si][i]?' <span class="flag">&#9873;</span>':'')+'</span></button>';
   }).join("");
-  app.innerHTML='<div class="win"><div class="topbar"><div><div class="ttl">Review &middot; '+esc(sec.name)+'</div><div class="sub">Practice Test '+S.n+'</div></div><div class="tools"><button id="hide">Hide Time</button><div class="clock tnum" id="clock"></div></div></div><div class="center"><div class="card"><h2>Review your answers</h2><p>'+(un?'<b>'+un+' unanswered.</b> ':'All questions answered. ')+'Select a question to go back to it. Flagged questions are marked.</p><div class="rv">'+g+'</div></div></div><div class="footbar"><div class="grp"><button class="btn" id="ret">Return to question</button></div><div class="grp"><button class="btn danger" id="exitsec">Exit Section</button></div></div></div>';
+  app.innerHTML='<div class="win"><div class="topbar"><div><div class="ttl">Review &middot; '+esc(sec.name)+'</div><div class="sub">Practice Test '+S.n+'</div></div><div class="tools">'+(sec.type==="verbal"?'':'<button id="hide">Hide Time</button><div class="clock tnum" id="clock"></div>')+'</div></div><div class="center"><div class="card"><h2>Review your answers</h2><p>'+(un?'<b>'+un+' unanswered.</b> ':'All questions answered. ')+'Select a question to go back to it. Flagged questions are marked.</p><div class="rv">'+g+'</div></div></div><div class="footbar"><div class="grp"><button class="btn" id="ret">Return to question</button></div><div class="grp"><button class="btn danger" id="exitsec">Exit Section</button></div></div></div>';
   app.querySelectorAll(".rv button").forEach(function(b){b.onclick=function(){S.qi=+b.dataset.i;qView()}});
   document.getElementById("ret").onclick=qView;
   document.getElementById("exitsec").onclick=confirmExit;
-  document.getElementById("hide").onclick=function(){S.hideTime=!S.hideTime;tick()};
+  var hb2=document.getElementById("hide");if(hb2)hb2.onclick=function(){S.hideTime=!S.hideTime;tick()};
   tick();
 }
 function confirmExit(){
