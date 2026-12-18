@@ -170,6 +170,35 @@ class Ridge:
         self.w = np.linalg.solve(self.A + self.R, self.b)
 
 
+class VolScaled:
+    """Learn tomorrow's return divided by recent volatility, then scale back up.
+
+    Big-move days otherwise dominate the regression's fit; scaling makes calm
+    and wild periods count equally. Volatility is the std of the last `window`
+    realised returns, all known before the day being predicted.
+    """
+
+    def __init__(self, inner, window, name):
+        from collections import deque
+
+        self.inner = inner
+        self.name = name
+        self.hist = deque(maxlen=window)
+        self.w = getattr(inner, "w", None)
+
+    def vol(self):
+        return max(float(np.std(self.hist)), 1e-3) if len(self.hist) >= 5 else 0.02
+
+    def predict(self, z):
+        self._v = self.vol()
+        return self.inner.predict(z) * self._v
+
+    def update(self, z, y):
+        self.inner.update(z, y / self._v)
+        self.hist.append(y)
+        self.w = getattr(self.inner, "w", None)
+
+
 class Analog:
     """k-nearest-neighbour: find past days that looked like today, average what came next."""
 
@@ -288,6 +317,16 @@ CANDIDATES = [
         "make": lambda d: [
             Ridge(d, 0.995, 300, "Ridge (~6-month memory, no drift)", rho_intercept=1e9),
             Ridge(d, 0.999, 300, "Ridge (~3-year memory, no drift)", rho_intercept=1e9),
+            Naive(),
+        ],
+    },
+    {
+        "key": "ridge_nodrift_vol_v4",
+        "name": "No-drift regression, volatility-scaled",
+        "features": ALL,
+        "make": lambda d: [
+            VolScaled(Ridge(d, 0.995, 300, "", rho_intercept=1e9), 10, "Ridge (~6-month), vol-scaled"),
+            VolScaled(Ridge(d, 0.999, 300, "", rho_intercept=1e9), 10, "Ridge (~3-year), vol-scaled"),
             Naive(),
         ],
     },
